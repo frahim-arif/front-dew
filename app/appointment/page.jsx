@@ -37,12 +37,7 @@ const getEmptyForm = () => ({
   email: "",
   age: "",
   gender: "",
-  houseAddress: "",
-  village: "",
-  postOffice: "",
-  district: "",
-  state: "",
-  pinCode: "",
+  address: "",
   doctor: "",
   department: "",
   date: getTodayDate(),
@@ -62,7 +57,7 @@ export default function AppointmentPage() {
   const [message, setMessage] = useState({ type: "", text: "" });
   const [form, setForm] = useState(getEmptyForm());
 
-  // Fetch active doctors.
+  // Fetch active doctors
   useEffect(() => {
     const controller = new AbortController();
 
@@ -96,7 +91,9 @@ export default function AppointmentPage() {
         if (error.name === "AbortError") return;
 
         console.error("FETCH DOCTORS ERROR:", error);
+
         setDoctors([]);
+
         setMessage({
           type: "error",
           text: "Doctors load nahi ho paaye. Please try again.",
@@ -113,14 +110,18 @@ export default function AppointmentPage() {
     return () => controller.abort();
   }, []);
 
+  // Departments
   const departments = useMemo(() => {
     const values = doctors
       .map((doctor) => String(doctor?.department || "").trim())
       .filter(Boolean);
 
-    return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+    return [...new Set(values)].sort((a, b) =>
+      a.localeCompare(b)
+    );
   }, [doctors]);
 
+  // Filter doctors
   const filteredDoctors = useMemo(() => {
     if (!form.department) return doctors;
 
@@ -131,6 +132,7 @@ export default function AppointmentPage() {
     );
   }, [doctors, form.department]);
 
+  // Selected doctor
   const selectedDoctor = useMemo(
     () =>
       doctors.find(
@@ -142,6 +144,7 @@ export default function AppointmentPage() {
   const selectedDoctorFee = Number(selectedDoctor?.opdFee || 0);
   const doctorOpdDays = selectedDoctor?.opdDays || [];
 
+  // Handle form changes
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -166,6 +169,7 @@ export default function AppointmentPage() {
     });
   };
 
+  // Submit appointment
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -190,39 +194,15 @@ export default function AppointmentPage() {
     }
 
     // Address validation
-    const addressParts = [
-      form.houseAddress.trim(),
-      form.village.trim(),
-      form.postOffice.trim(),
-      form.district.trim(),
-      form.state.trim(),
-      form.pinCode.trim(),
-    ];
-
-    if (addressParts.some((part) => !part)) {
+    if (!form.address.trim()) {
       setMessage({
         type: "error",
-        text: "Please fill in all address details.",
+        text: "Please enter patient address.",
       });
       return;
     }
 
-    if (!/^[0-9]{6}$/.test(form.pinCode.trim())) {
-      setMessage({
-        type: "error",
-        text: "Please enter a valid 6-digit PIN code.",
-      });
-      return;
-    }
-
-    const fullAddress = [
-      form.houseAddress.trim(),
-      form.village.trim(),
-      `Post Office: ${form.postOffice.trim()}`,
-      `District: ${form.district.trim()}`,
-      `State: ${form.state.trim()}`,
-      `PIN Code: ${form.pinCode.trim()}`,
-    ].join(", ");
+    const fullAddress = form.address.trim();
 
     if (!form.department || !form.doctor) {
       setMessage({
@@ -272,7 +252,8 @@ export default function AppointmentPage() {
     }
 
     if (
-      String(selectedDoctor.status || "").trim().toLowerCase() !== "active" ||
+      String(selectedDoctor.status || "").trim().toLowerCase() !==
+        "active" ||
       selectedDoctor.opdAvailable === false
     ) {
       setMessage({
@@ -301,6 +282,7 @@ export default function AppointmentPage() {
         text: "Appointment prepare ho rahi hai...",
       });
 
+      // Appointment data
       const appointmentData = {
         name: form.name.trim(),
         phone: form.phone.trim(),
@@ -315,15 +297,23 @@ export default function AppointmentPage() {
         message: form.message.trim(),
       };
 
-      const appointmentResponse = await fetch(`${API_URL}/appointments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(appointmentData),
-      });
+      const appointmentResponse = await fetch(
+        `${API_URL}/appointments`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(appointmentData),
+        }
+      );
 
       const appointmentResult = await appointmentResponse.json();
 
-      if (!appointmentResponse.ok || !isApiSuccess(appointmentResult)) {
+      if (
+        !appointmentResponse.ok ||
+        !isApiSuccess(appointmentResult)
+      ) {
         throw new Error(
           getApiMessage(
             appointmentResult,
@@ -355,11 +345,17 @@ export default function AppointmentPage() {
         text: "Secure payment order create ho raha hai...",
       });
 
-      const paymentResponse = await fetch(`${API_URL}/payments/create-order`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appointmentId }),
-      });
+      // Create Razorpay order
+      const paymentResponse = await fetch(
+        `${API_URL}/payments/create-order`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ appointmentId }),
+        }
+      );
 
       const paymentResult = await paymentResponse.json();
 
@@ -375,7 +371,9 @@ export default function AppointmentPage() {
       const orderData = getApiData(paymentResult);
 
       const razorpayOrderId =
-        orderData?.orderId || orderData?.id || orderData?.order_id;
+        orderData?.orderId ||
+        orderData?.id ||
+        orderData?.order_id;
 
       const razorpayKey =
         orderData?.keyId ||
@@ -465,6 +463,7 @@ export default function AppointmentPage() {
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,rgba(200,174,106,0.22),transparent_38%),radial-gradient(ellipse_at_bottom_left,rgba(16,185,129,0.18),transparent_42%)]" />
 
         <div className="absolute -right-24 top-10 -z-10 h-72 w-72 rounded-full border border-white/10 sm:h-96 sm:w-96" />
+
         <div className="absolute -right-12 top-22 -z-10 h-56 w-56 rounded-full border border-[#c8ae6a]/20 sm:h-72 sm:w-72" />
 
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1fr_360px] lg:px-10 lg:py-20">
@@ -476,38 +475,50 @@ export default function AppointmentPage() {
 
             <h1 className="mt-6 max-w-3xl text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
               Your Health,
-              <span className="block text-[#d9c28b]">Our Priority.</span>
+              <span className="block text-[#d9c28b]">
+                Our Priority.
+              </span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-base leading-7 text-emerald-50/75 sm:text-lg sm:leading-8">
-              Book your consultation with ease. Choose your doctor, select today
-              or tomorrow, and confirm your appointment through secure online
-              payment.
+              Book your consultation with ease. Choose your doctor, select
+              today or tomorrow, and confirm your appointment through
+              secure online payment.
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
               <span className="inline-flex items-center gap-2 border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 sm:text-sm">
-                <span className="text-emerald-300">✓</span> Easy booking
+                <span className="text-emerald-300">✓</span>
+                Easy booking
               </span>
+
               <span className="inline-flex items-center gap-2 border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 sm:text-sm">
-                <span className="text-emerald-300">✓</span> Secure payment
+                <span className="text-emerald-300">✓</span>
+                Secure payment
               </span>
+
               <span className="inline-flex items-center gap-2 border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 sm:text-sm">
-                <span className="text-emerald-300">✓</span> Doctor selection
+                <span className="text-emerald-300">✓</span>
+                Doctor selection
               </span>
             </div>
           </div>
 
+          {/* APPOINTMENT GLANCE */}
           <div className="border border-white/10 bg-white/[0.06] p-6 shadow-2xl backdrop-blur sm:p-7">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d9c28b]">
               Appointment at a glance
             </p>
 
             <div className="mt-5 border-b border-white/10 pb-5">
-              <p className="text-sm text-emerald-50/65">Selected doctor</p>
+              <p className="text-sm text-emerald-50/65">
+                Selected doctor
+              </p>
+
               <p className="mt-1 text-xl font-bold text-white">
                 {selectedDoctor?.name || "Choose your doctor"}
               </p>
+
               <p className="mt-1 text-sm text-emerald-50/65">
                 {selectedDoctor?.department || "Department not selected"}
               </p>
@@ -515,21 +526,25 @@ export default function AppointmentPage() {
 
             <div className="mt-5 flex items-end justify-between gap-3">
               <div>
-                <p className="text-sm text-emerald-50/65">Consultation fee</p>
+                <p className="text-sm text-emerald-50/65">
+                  Consultation fee
+                </p>
+
                 <p className="mt-1 text-3xl font-black text-[#e5d19a]">
                   {selectedDoctor
                     ? `₹${selectedDoctorFee.toLocaleString("en-IN")}`
                     : "—"}
                 </p>
               </div>
+
               <span className="border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-100">
                 Online booking
               </span>
             </div>
 
             <p className="mt-5 text-xs leading-5 text-emerald-50/55">
-              Your appointment request and payment are processed through the
-              hospital booking system.
+              Your appointment request and payment are processed through
+              the hospital booking system.
             </p>
           </div>
         </div>
@@ -542,9 +557,11 @@ export default function AppointmentPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
               Appointment booking
             </p>
+
             <h2 className="mt-2 text-3xl font-black tracking-tight text-[#102b24] sm:text-4xl">
               Let’s get you cared for.
             </h2>
+
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
               Fill in the patient details below to book your consultation.
             </p>
@@ -563,6 +580,7 @@ export default function AppointmentPage() {
               <h3 className="text-xl font-extrabold text-[#102b24]">
                 Patient details
               </h3>
+
               <p className="mt-1 text-sm text-slate-500">
                 Fields marked * are required.
               </p>
@@ -590,6 +608,7 @@ export default function AppointmentPage() {
                     <span className="flex h-8 w-8 items-center justify-center bg-emerald-50 text-sm font-black text-emerald-800">
                       01
                     </span>
+
                     <h4 className="font-bold text-slate-800">
                       Personal information
                     </h4>
@@ -597,7 +616,10 @@ export default function AppointmentPage() {
 
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div>
-                      <label className={labelClass}>Patient name *</label>
+                      <label className={labelClass}>
+                        Patient name *
+                      </label>
+
                       <input
                         type="text"
                         name="name"
@@ -612,7 +634,10 @@ export default function AppointmentPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Mobile number *</label>
+                      <label className={labelClass}>
+                        Mobile number *
+                      </label>
+
                       <input
                         type="tel"
                         name="phone"
@@ -628,7 +653,10 @@ export default function AppointmentPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Email address</label>
+                      <label className={labelClass}>
+                        Email address
+                      </label>
+
                       <input
                         type="email"
                         name="email"
@@ -642,6 +670,7 @@ export default function AppointmentPage() {
 
                     <div>
                       <label className={labelClass}>Age</label>
+
                       <input
                         type="number"
                         name="age"
@@ -656,6 +685,7 @@ export default function AppointmentPage() {
 
                     <div className="sm:col-span-2">
                       <label className={labelClass}>Gender</label>
+
                       <select
                         name="gender"
                         value={form.gender}
@@ -677,106 +707,26 @@ export default function AppointmentPage() {
                     <span className="flex h-8 w-8 items-center justify-center bg-emerald-50 text-sm font-black text-emerald-800">
                       02
                     </span>
+
                     <h4 className="font-bold text-slate-800">
-                      Patient address
+                      Address
                     </h4>
                   </div>
 
-                  <p className="mb-5 text-sm leading-6 text-slate-500">
-                    Please provide your complete residential address for
-                    hospital records.
-                  </p>
+                  <div>
+                    <label className={labelClass}>Address *</label>
 
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <label className={labelClass}>
-                        House number / Street / Locality *
-                      </label>
-                      <input
-                        type="text"
-                        name="houseAddress"
-                        value={form.houseAddress}
-                        onChange={handleChange}
-                        placeholder="House number, street, ward or locality"
-                        className={inputClass}
-                        autoComplete="street-address"
-                        maxLength={150}
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Village / Town / City *</label>
-                      <input
-                        type="text"
-                        name="village"
-                        value={form.village}
-                        onChange={handleChange}
-                        placeholder="Enter village, town or city"
-                        className={inputClass}
-                        maxLength={100}
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Post Office *</label>
-                      <input
-                        type="text"
-                        name="postOffice"
-                        value={form.postOffice}
-                        onChange={handleChange}
-                        placeholder="Enter post office"
-                        className={inputClass}
-                        maxLength={100}
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>District *</label>
-                      <input
-                        type="text"
-                        name="district"
-                        value={form.district}
-                        onChange={handleChange}
-                        placeholder="Enter district"
-                        className={inputClass}
-                        maxLength={100}
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>State *</label>
-                      <input
-                        type="text"
-                        name="state"
-                        value={form.state}
-                        onChange={handleChange}
-                        placeholder="Enter state"
-                        className={inputClass}
-                        maxLength={100}
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>PIN Code *</label>
-                      <input
-                        type="text"
-                        name="pinCode"
-                        value={form.pinCode}
-                        onChange={handleChange}
-                        placeholder="6-digit PIN code"
-                        className={inputClass}
-                        inputMode="numeric"
-                        pattern="[0-9]{6}"
-                        maxLength={6}
-                        autoComplete="postal-code"
-                        required
-                      />
-                    </div>
+                    <textarea
+                      name="address"
+                      value={form.address}
+                      onChange={handleChange}
+                      placeholder="Enter address"
+                      rows={3}
+                      maxLength={300}
+                      autoComplete="street-address"
+                      className={`${inputClass} resize-y`}
+                      required
+                    />
                   </div>
                 </div>
 
@@ -786,6 +736,7 @@ export default function AppointmentPage() {
                     <span className="flex h-8 w-8 items-center justify-center bg-emerald-50 text-sm font-black text-emerald-800">
                       03
                     </span>
+
                     <h4 className="font-bold text-slate-800">
                       Doctor & department
                     </h4>
@@ -793,12 +744,17 @@ export default function AppointmentPage() {
 
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div>
-                      <label className={labelClass}>Department *</label>
+                      <label className={labelClass}>
+                        Department *
+                      </label>
+
                       <select
                         name="department"
                         value={form.department}
                         onChange={handleChange}
-                        disabled={loadingDoctors || departments.length === 0}
+                        disabled={
+                          loadingDoctors || departments.length === 0
+                        }
                         className={inputClass}
                         required
                       >
@@ -819,7 +775,10 @@ export default function AppointmentPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Doctor *</label>
+                      <label className={labelClass}>
+                        Doctor *
+                      </label>
+
                       <select
                         name="doctor"
                         value={form.doctor}
@@ -969,7 +928,7 @@ export default function AppointmentPage() {
                   />
                 </div>
 
-                {/* FEE */}
+                {/* CONSULTATION FEE */}
                 {selectedDoctor && (
                   <div className="border border-[#d9c28b]/60 bg-[#fcfaf3] p-5">
                     <div className="flex items-center justify-between gap-4">
@@ -994,9 +953,12 @@ export default function AppointmentPage() {
                   </div>
                 )}
 
+                {/* SUBMIT BUTTON */}
                 <button
                   type="submit"
-                  disabled={submitting || loadingDoctors || !selectedDoctor}
+                  disabled={
+                    submitting || loadingDoctors || !selectedDoctor
+                  }
                   className="group flex w-full items-center justify-center gap-3 bg-[#08745b] px-6 py-4 text-sm font-extrabold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#075b48] focus:outline-none focus:ring-4 focus:ring-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? (
@@ -1007,6 +969,7 @@ export default function AppointmentPage() {
                   ) : (
                     <>
                       Pay ₹{selectedDoctorFee.toLocaleString("en-IN")} & Book
+
                       <span className="transition-transform group-hover:translate-x-1">
                         →
                       </span>
@@ -1035,6 +998,7 @@ export default function AppointmentPage() {
               <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
                 <div>
                   <p className="text-xs text-slate-500">Patient</p>
+
                   <p className="mt-1 break-words text-sm font-bold text-slate-800">
                     {form.name.trim() || "Not entered yet"}
                   </p>
@@ -1042,35 +1006,32 @@ export default function AppointmentPage() {
 
                 <div>
                   <p className="text-xs text-slate-500">Doctor</p>
+
                   <p className="mt-1 text-sm font-bold text-slate-800">
                     {selectedDoctor?.name || "Not selected"}
                   </p>
 
                   <p className="mt-1 text-xs text-slate-500">
-                    {selectedDoctor?.department || "Department not selected"}
+                    {selectedDoctor?.department ||
+                      "Department not selected"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-500">Appointment date</p>
+                  <p className="text-xs text-slate-500">
+                    Appointment date
+                  </p>
+
                   <p className="mt-1 text-sm font-bold text-slate-800">
                     {form.date || "Not selected"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-500">Patient address</p>
+                  <p className="text-xs text-slate-500">Address</p>
+
                   <p className="mt-1 break-words text-sm font-bold text-slate-800">
-                    {form.village.trim() || "Not entered yet"}
-                    {form.district.trim()
-                      ? `, ${form.district.trim()}`
-                      : ""}
-                    {form.state.trim()
-                      ? `, ${form.state.trim()}`
-                      : ""}
-                    {form.pinCode.trim()
-                      ? ` - ${form.pinCode.trim()}`
-                      : ""}
+                    {form.address.trim() || "Not entered yet"}
                   </p>
                 </div>
               </div>
@@ -1090,6 +1051,7 @@ export default function AppointmentPage() {
               </div>
             </div>
 
+            {/* PAYMENT INFORMATION */}
             <div className="bg-[#0b3028] p-6 text-white">
               <div className="flex h-10 w-10 items-center justify-center border border-white/15 bg-white/10 text-xl">
                 ✓
@@ -1105,6 +1067,7 @@ export default function AppointmentPage() {
               </p>
             </div>
 
+            {/* HOSPITAL INFORMATION */}
             <div className="border border-slate-200 bg-white p-6">
               <h3 className="font-extrabold text-[#102b24]">
                 Hospital information
