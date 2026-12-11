@@ -593,12 +593,18 @@ export default async function DoctorDetailsPage({ params }) {
                 ← All Doctors
               </Link>
 
-              <Link
-                href="/appointment"
-                className="flex-1 rounded-2xl bg-gradient-to-r from-sky-800 to-cyan-500 px-6 py-4 text-center font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-1 hover:shadow-xl"
-              >
-                Book Appointment →
-              </Link>
+             {availableToday ? (
+  <Link
+    href="/appointment"
+    className="flex-1 rounded-2xl bg-gradient-to-r from-sky-800 to-cyan-500 px-6 py-4 text-center font-black text-white shadow-lg"
+  >
+    Book Appointment →
+  </Link>
+) : (
+  <div className="flex-1 rounded-2xl bg-red-100 px-6 py-4 text-center font-black text-red-700">
+    OPD Currently Closed
+  </div>
+)}
 
             </div>
 
